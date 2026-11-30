@@ -1,6 +1,6 @@
 [package]
 name = "alice-crypto"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 authors = ["Moroya Sakamoto <sakamoro@alicelaw.net>"]
 description = "Information-theoretic security primitives for ALICE"
@@ -75,7 +75,7 @@ argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "z
 sha2 = { version = "0.10", default-features = false, optional = true }
 hmac = { version = "0.12", default-features = false, optional = true }
 hkdf = { version = "0.12", default-features = false, optional = true }
-x25519-dalek = { version = "2", default-features = false, optional = true }
+x25519-dalek = { version = "3", default-features = false, optional = true }
 aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"], optional = true }
 
 [profile.release]

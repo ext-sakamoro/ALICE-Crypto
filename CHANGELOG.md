@@ -4,6 +4,10 @@ All notable changes to ALICE-Crypto are documented here.
 
 ## [Unreleased]
 
+### Security (0.7.1)
+
+- `x25519` の計算に使う x25519-dalek を 2 から 3 に上げた (curve25519-dalek 4.1.3 → 5.1.0) RUSTSEC-2026-0620 (curve25519-dalek の AVX-512 backend の scalar 乗算の誤り、修正は 5.1.0 以上) への対応 x25519-dalek 2 は curve25519-dalek 4 しか受け付けない 公開 API (`x25519::x25519` / `public_key` / `diffie_hellman`、HPKE) は変わらず、RFC 7748 の試験ベクトル (5.2 節の 2 組と反復、6.1 節の Diffie-Hellman) と RFC 9180 の HPKE のベクトルは同じ値で通る x25519-dalek 3 の rust-version は 1.85 `std-base` は従来どおり x25519 を含まない
+
 ### 破壊的変更
 
 - module ごとの feature (`hash` / `sha256` / `aead` / `kdf` / `x25519` / `hpke`) と、全部を含む `full` を足した `std` は `std-base` (標準 library・OS の乱数源・常にある module) と `full` からなるので、既定と `default-features = false, features = ["std"]` の利用側は変わらない `default-features = false` で `std` を付けない利用側は、使う module の feature を足す (足さないと `hash` / `mac` / `signature` / `sss` / `sha256` / AEAD・envelope・chunked・`KeyProvider` / `kdf` / `x25519` / `hpke` が無い) 該当する利用側 (各 repo の main を grep): ALICE-Identity (`sha256` だけを使う、同じ時期に `features = ["sha256"]` へ) / `sha256` だけを `default-features = false` で取る他の利用側 (commit に固定しているので今は影響を受けない、0.7 に上げる時に `features = ["sha256"]` を足す) この repo の `consumers/no_std` は `features = ["full"]` にした
