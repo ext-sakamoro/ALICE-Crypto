@@ -130,6 +130,7 @@ compile_error!(
 pub mod aead;
 #[cfg(feature = "aead")]
 pub mod aes_gcm;
+pub mod base64;
 #[cfg(feature = "aead")]
 pub mod chacha20poly1305_ietf;
 #[cfg(feature = "aead")]
