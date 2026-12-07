@@ -160,7 +160,7 @@ impl Base64 {
         let bytes = text.as_bytes();
         let body = match self.padding {
             Padding::Required => {
-                if bytes.len() % 4 != 0 {
+                if !bytes.len().is_multiple_of(4) {
                     return Err(Base64Error::InvalidLength);
                 }
                 let pad = bytes.iter().rev().take_while(|b| **b == b'=').count();
@@ -180,21 +180,16 @@ impl Base64 {
         let mut out = Vec::with_capacity(body.len() / 4 * 3 + 2);
         // the OR of every symbol's value: negative when any symbol is outside the alphabet
         let mut bad = 0i32;
-        let mut groups = body.chunks_exact(4);
-        for g in groups.by_ref() {
-            let v = [
-                decode_symbol(g[0], c62, c63),
-                decode_symbol(g[1], c62, c63),
-                decode_symbol(g[2], c62, c63),
-                decode_symbol(g[3], c62, c63),
-            ];
+        let (groups, rest) = body.as_chunks::<4>();
+        for g in groups {
+            let v = g.map(|c| decode_symbol(c, c62, c63));
             bad |= v[0] | v[1] | v[2] | v[3];
             let n = (v[0] << 18) | (v[1] << 12) | (v[2] << 6) | v[3];
             out.extend_from_slice(&[(n >> 16) as u8, (n >> 8) as u8, n as u8]);
         }
         // the low bits a shortened group must leave zero
         let mut tail_bits = 0i32;
-        match *groups.remainder() {
+        match *rest {
             [] => {}
             [a, b] => {
                 let (a, b) = (decode_symbol(a, c62, c63), decode_symbol(b, c62, c63));

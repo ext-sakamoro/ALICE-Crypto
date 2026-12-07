@@ -193,8 +193,9 @@ fn the_decoder_is_strict() {
     // padding inside the text
     assert_eq!(std.decode("Zg==Zg=="), Err(Base64Error::InvalidSymbol));
     assert_eq!(std.decode("Z=g="), Err(Base64Error::InvalidSymbol));
-    // white space and line breaks are not skipped
-    assert_eq!(std.decode("Zm9v\nYmFy"), Err(Base64Error::InvalidSymbol));
+    // white space and line breaks are not skipped (a length the encoder can write, so the symbol
+    // check is the one that fails)
+    assert_eq!(std.decode("Zm9v\nYmF"), Err(Base64Error::InvalidSymbol));
     assert_eq!(url.decode("Zm9v Ym"), Err(Base64Error::InvalidSymbol));
     // non-zero bits below the last byte: two texts would decode to the same bytes
     assert_eq!(std.decode("Zh=="), Err(Base64Error::NonCanonical));
