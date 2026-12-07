@@ -535,3 +535,15 @@ file = "src/x25519.rs"
 name = "diffie_hellman"
 class = "key material"
 reason = "an X25519 private key, the peer public key and the shared secret: no differential-privacy value"
+
+[[function]]
+file = "src/base64.rs"
+name = "encode"
+class = "text encoding"
+reason = "bytes written as RFC 4648 base64 text, the same bytes back from decode: a change of alphabet, no differential-privacy value"
+
+[[function]]
+file = "src/base64.rs"
+name = "decode"
+class = "text encoding"
+reason = "bytes written as RFC 4648 base64 text, the same bytes back from decode: a change of alphabet, no differential-privacy value"
