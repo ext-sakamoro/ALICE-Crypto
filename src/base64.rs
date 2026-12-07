@@ -169,12 +169,7 @@ impl Base64 {
                 }
                 &bytes[..bytes.len() - pad]
             }
-            Padding::Absent => {
-                if bytes.len() % 4 == 1 {
-                    return Err(Base64Error::InvalidLength);
-                }
-                bytes
-            }
+            Padding::Absent => bytes,
         };
 
         let mut out = Vec::with_capacity(body.len() / 4 * 3 + 2);
@@ -208,7 +203,8 @@ impl Base64 {
                 out.extend_from_slice(&[(n >> 10) as u8, (n >> 2) as u8]);
                 tail_bits = c & 0x03;
             }
-            // with padding, 1 symbol left means 3 '=' (refused above); without, the length check
+            // 1 symbol left: with padding that is 3 '=' (refused above), without it a length the encoder never
+            // writes; refused here, before the symbols are judged
             _ => return Err(Base64Error::InvalidLength),
         }
         if bad < 0 {
