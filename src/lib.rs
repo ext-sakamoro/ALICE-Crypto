@@ -138,6 +138,8 @@ pub mod chunked;
 pub mod dp;
 #[cfg(feature = "aead")]
 pub mod envelope;
+#[cfg(feature = "aead")]
+pub mod fragment;
 pub mod gf256;
 #[cfg(feature = "hash")]
 pub mod hash;

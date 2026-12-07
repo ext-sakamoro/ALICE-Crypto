@@ -6,6 +6,7 @@ All notable changes to ALICE-Crypto are documented here.
 
 ### Added
 
+- `fragment` (feature `aead`): `envelope` とその鍵を URL の fragment `k=<鍵>&m=<envelope>` (どちらも padding 無しの base64url) で運ぶ `seal_fragment` / `open_fragment` 開く側は 1 つの形だけを受け付け、拒否の理由を `FragmentError` で分ける (形の違い・2 つの引数の順の入れ替え・鍵の符号化と長さ・envelope の符号化・切り詰め (固定 overhead 未満)・header の版と鍵 id・認証の失敗) 試験は `seal_envelope` と `Base64` から手で組んだ fragment が開くこと、fragment の全 prefix と envelope の全 bit の反転が原因どおりの種類で拒否されること (`tests/fragment_oracle.rs`)
 - `base64`: RFC 4648 の base64 を標準の alphabet (4 節) と URL・file 名に安全な alphabet (5 節) の両方で、padding の有無を選んで 1 つの encoder で扱う (`Base64::STANDARD` / `Base64::URL_SAFE_NO_PAD` / `Base64::new`) 復号は厳格で、同じ alphabet と padding の encoder が書く text だけを受け付ける (alphabet 外の byte・空白と改行・相手の alphabet の 62 と 63・許されない位置の `=`・1 symbol 余る長さ・最後の byte より下の bit が 0 でない text は種類別の `Base64Error`) symbol と値の対応は表を引かず分岐もしない算術で、`// CONSTANT-TIME:` の印を付けて既存の検査に載せた feature を問わず常に入る (`alloc` のみ) 試験は RFC 4648 10 節のベクトル、RFC 6455 1.3 節の accept 値、ここに書いた表引きの参照 encoder との 0-2 byte の全入力と長さ 0-64 の比較、全 byte 値 × 全 symbol 位置、厳格さの各規則 (`tests/base64_oracle.rs`)
 
 ### Security (0.7.1)
