@@ -4,6 +4,10 @@ All notable changes to ALICE-Crypto are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `base64`: RFC 4648 の base64 を標準の alphabet (4 節) と URL・file 名に安全な alphabet (5 節) の両方で、padding の有無を選んで 1 つの encoder で扱う (`Base64::STANDARD` / `Base64::URL_SAFE_NO_PAD` / `Base64::new`) 復号は厳格で、同じ alphabet と padding の encoder が書く text だけを受け付ける (alphabet 外の byte・空白と改行・相手の alphabet の 62 と 63・許されない位置の `=`・1 symbol 余る長さ・最後の byte より下の bit が 0 でない text は種類別の `Base64Error`) symbol と値の対応は表を引かず分岐もしない算術で、`// CONSTANT-TIME:` の印を付けて既存の検査に載せた feature を問わず常に入る (`alloc` のみ) 試験は RFC 4648 10 節のベクトル、RFC 6455 1.3 節の accept 値、ここに書いた表引きの参照 encoder との 0-2 byte の全入力と長さ 0-64 の比較、全 byte 値 × 全 symbol 位置、厳格さの各規則 (`tests/base64_oracle.rs`)
+
 ### Security (0.7.1)
 
 - `x25519` の計算に使う x25519-dalek を 2 から 3 に上げた (curve25519-dalek 4.1.3 → 5.1.0) RUSTSEC-2026-0620 (curve25519-dalek の AVX-512 backend の scalar 乗算の誤り、修正は 5.1.0 以上) への対応 x25519-dalek 2 は curve25519-dalek 4 しか受け付けない 公開 API (`x25519::x25519` / `public_key` / `diffie_hellman`、HPKE) は変わらず、RFC 7748 の試験ベクトル (5.2 節の 2 組と反復、6.1 節の Diffie-Hellman) と RFC 9180 の HPKE のベクトルは同じ値で通る x25519-dalek 3 の rust-version は 1.85 `std-base` は従来どおり x25519 を含まない

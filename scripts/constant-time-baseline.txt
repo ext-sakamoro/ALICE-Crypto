@@ -2,10 +2,13 @@
 bernoulli_ct
 bernoulli_exp_neg
 bernoulli_exp_neg_any
+decode_symbol
 discrete_laplace
 div_floor
 draw128
+encode_symbol
 geometric
+in_range
 lemire_top
 lt
 mask
