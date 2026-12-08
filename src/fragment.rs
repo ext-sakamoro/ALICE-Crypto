@@ -11,9 +11,11 @@
 //! [`open_fragment`] accepts exactly one shape, `k=` then `&` then `m=`, and says why anything else
 //! was refused:
 //!
-//! - another shape (a leading `#`, a missing, repeated, unknown or extra parameter, an empty part):
-//!   [`FragmentError::Malformed`]; the two parameters in the other order:
-//!   [`FragmentError::SwappedParameters`]
+//! - another shape (a leading `#`, a missing, repeated, unknown or extra parameter, an empty parameter
+//!   as in `&&`): [`FragmentError::Malformed`]; the two parameters in the other order:
+//!   [`FragmentError::SwappedParameters`]; an empty value is judged as what it decodes to: `k=` is a
+//!   key of 0 bytes ([`FragmentError::KeyLength`]) and `m=` an envelope of 0 bytes
+//!   ([`FragmentError::Truncated`])
 //! - a key that is not base64url ([`FragmentError::Key`]) or not 32 bytes
 //!   ([`FragmentError::KeyLength`]); an envelope that is not base64url ([`FragmentError::Message`])
 //! - an envelope shorter than its fixed overhead, as a cut fragment leaves it
@@ -48,6 +50,7 @@ use crate::base64::{Base64, Base64Error};
 use crate::envelope::seal_envelope;
 use crate::envelope::{open_envelope, EnvelopeError, ENVELOPE_OVERHEAD};
 use crate::stream::{CipherError, Key};
+use zeroize::Zeroizing;
 
 const B64: Base64 = Base64::URL_SAFE_NO_PAD;
 
@@ -145,12 +148,14 @@ pub fn open_fragment(fragment: &str, key_id: u32, aad: &[u8]) -> Result<Vec<u8>,
         _ => return Err(FragmentError::Malformed),
     };
 
-    let key_bytes = B64.decode(key_text).map_err(FragmentError::Key)?;
-    let key_array: [u8; 32] = key_bytes
-        .as_slice()
-        .try_into()
-        .map_err(|_| FragmentError::KeyLength(key_bytes.len()))?;
-    let key = Key::from_bytes(key_array);
+    // the decoded key bytes are cleared when they go out of scope, and the key is written straight
+    // into the `Key` (which clears itself on drop), so no copy of it is left on the stack
+    let key_bytes = Zeroizing::new(B64.decode(key_text).map_err(FragmentError::Key)?);
+    if key_bytes.len() != Key::SIZE {
+        return Err(FragmentError::KeyLength(key_bytes.len()));
+    }
+    let mut key = Key([0u8; Key::SIZE]);
+    key.0.copy_from_slice(&key_bytes);
 
     let sealed = B64.decode(message_text).map_err(FragmentError::Message)?;
     if sealed.len() < ENVELOPE_OVERHEAD {
