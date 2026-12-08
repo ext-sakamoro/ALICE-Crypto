@@ -174,6 +174,54 @@ fn every_byte_value_at_every_symbol_position_is_accepted_only_inside_the_alphabe
     );
 }
 
+/// The symbols of a group are judged together: every set of invalid positions is refused, not only
+/// a single one (a check that combines the positions so that two invalid symbols cancel, or that one
+/// valid symbol hides an invalid one, accepts some of these)
+#[test]
+fn every_set_of_invalid_positions_in_a_group_or_a_tail_is_refused() {
+    let mut checked = 0usize;
+    for (table, codec, pad, other) in [
+        (STD_TABLE, Base64::STANDARD, true, b"-_"),
+        (URL_TABLE, Base64::URL_SAFE_NO_PAD, false, b"+/"),
+    ] {
+        // bytes outside both alphabets, and the other alphabet's 62 and 63
+        let invalid = [b'!', b'*', b'.', b'@', other[0], other[1]];
+        // the first and last symbol of each range of the alphabet
+        let valid = [
+            table[0], table[25], table[26], table[51], table[52], table[63],
+        ];
+        // a full group, and the two shortened groups that end a text
+        for len in [4usize, 2, 3] {
+            for mask in 1u32..(1 << len) {
+                for i in 0..invalid.len() {
+                    for j in 0..valid.len() {
+                        let mut text = b"Zm9v".to_vec();
+                        for p in 0..len {
+                            text.push(if (mask >> p) & 1 == 1 {
+                                invalid[(i + p) % invalid.len()]
+                            } else {
+                                valid[(j + p) % valid.len()]
+                            });
+                        }
+                        if pad {
+                            text.resize(4 + 4, b'=');
+                        }
+                        let text = core::str::from_utf8(&text).unwrap();
+                        assert_eq!(
+                            codec.decode(text),
+                            Err(Base64Error::InvalidSymbol),
+                            "{text:?}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+    }
+    // (15 + 3 + 7) sets of positions x 6 invalid bytes x 6 valid fillers x 2 alphabets
+    assert_eq!(checked, 25 * 6 * 6 * 2);
+}
+
 #[test]
 fn the_decoder_is_strict() {
     let std = Base64::STANDARD;
