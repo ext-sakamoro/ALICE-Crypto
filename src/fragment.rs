@@ -37,12 +37,16 @@
 //! # }
 //! ```
 
+#[cfg(feature = "rng")]
 use alloc::format;
+#[cfg(feature = "rng")]
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::base64::{Base64, Base64Error};
-use crate::envelope::{open_envelope, seal_envelope, EnvelopeError, ENVELOPE_OVERHEAD};
+#[cfg(feature = "rng")]
+use crate::envelope::seal_envelope;
+use crate::envelope::{open_envelope, EnvelopeError, ENVELOPE_OVERHEAD};
 use crate::stream::{CipherError, Key};
 
 const B64: Base64 = Base64::URL_SAFE_NO_PAD;
@@ -104,6 +108,7 @@ impl core::error::Error for FragmentError {}
 ///
 /// # Errors
 /// [`FragmentError::Seal`] if the nonce cannot be drawn or encryption fails
+#[cfg(feature = "rng")]
 pub fn seal_fragment(
     key: &Key,
     key_id: u32,

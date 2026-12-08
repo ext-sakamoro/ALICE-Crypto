@@ -5,7 +5,7 @@
 //! `open_envelope` with the key it names. Every prefix of a fragment and every flipped bit of its
 //! envelope is refused, each with the error its cause names (wrong key, truncation, swapped or
 //! malformed parameters, header, authentication)
-#![cfg(feature = "aead")]
+#![cfg(all(feature = "aead", feature = "rng"))]
 
 use alice_crypto::base64::{Base64, Base64Error};
 use alice_crypto::envelope::{open_envelope, seal_envelope, ENVELOPE_OVERHEAD};
