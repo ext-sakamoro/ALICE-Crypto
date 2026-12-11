@@ -3,10 +3,14 @@
 `test-vectors`: a reused ephemeral key voids the confidentiality of every message sealed with it (RFC 9180
 section 4.1 requires a fresh one per setup), so no build that ships may reach one. This checks that:
 
-- the source: every `pub fn` under src/ whose name contains `ephemeral`, or with a parameter named `e`,
-  `sk_e` or containing `ephemeral`, is in EPHEMERAL and carries a `#[cfg(...)]` naming
-  `feature = "test-vectors"`. A function found and not listed, a listed one not found, one without the
-  gate, or 0 found is a failure
+- the source: every `pub fn` under src/ with a parameter of a key type (a byte array of 32 or of a
+  `*KEY*` / `*SECRET*` / `*SEED*` length, `Keypair`, `StaticSecret`, `SecretKey`, `PrivateKey`), whatever
+  the parameter is called, or whose name contains `ephemeral`, is in exactly one of EPHEMERAL (and carries
+  a `#[cfg(...)]` naming `feature = "test-vectors"`) or NOT_EPHEMERAL (with the reason it does not take an
+  ephemeral key). A function found and not listed, a listed one not found, one in both tables, one in
+  EPHEMERAL without the gate, a reason under 12 characters, or 0 found is a failure. The scan is by type
+  and not by name: a self-check runs it on synthetic sources (a fixed-ephemeral setup whose parameter is
+  named `kp`, as `&[u8; KEY_SIZE]` and as `[u8; 32]`) and fails unless each is reported as unlisted
 - the manifest: `test-vectors` is a feature, it is not in `default`, and no other feature names it
   (`test-vectors`, `dep:...` or `alice-crypto/test-vectors` in its list)
 - the type system: a crate that depends on this one with its default features, with `std,ffi` (the
@@ -37,6 +41,25 @@ EPHEMERAL = {
     ("hpke.rs", "setup_base_sender_with_ephemeral"): (
         "let _ = alice_crypto::hpke::setup_base_sender_with_ephemeral(&[9; 32], b\"\", &[1; 32]);"
     ),
+}
+
+# every other public function that takes a key type: (file under src/, function) -> why it is not an
+# ephemeral key
+NOT_EPHEMERAL = {
+    ("aes_gcm.rs", "seal"): "the AEAD key of a message, chosen by the caller",
+    ("aes_gcm.rs", "open"): "the AEAD key of a message, chosen by the caller",
+    ("chacha20poly1305_ietf.rs", "seal"): "the AEAD key of a message, chosen by the caller",
+    ("chacha20poly1305_ietf.rs", "open"): "the AEAD key of a message, chosen by the caller",
+    ("dp.rs", "from_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("dp.rs", "with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("dp.rs", "try_with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("hash.rs", "keyed_hash"): "the key of a keyed hash (a MAC key), not a DH key",
+    ("hpke.rs", "setup_base_sender"): "the recipient's public key; the ephemeral key is drawn inside",
+    ("hpke.rs", "setup_base_receiver"): "the recipient's long-term private key",
+    ("keystore.rs", "insert"): "key material stored under an id, not used in a key exchange here",
+    ("x25519.rs", "x25519"): "the X25519 function itself; it runs no setup and picks no key",
+    ("x25519.rs", "public_key"): "derives the public key of a private key the caller holds",
+    ("x25519.rs", "diffie_hellman"): "a DH with the caller's own private key; HPKE setup is in hpke.rs",
 }
 
 # fixture build -> (the alice-crypto features it enables, default features on); the control adds test-vectors
@@ -85,14 +108,17 @@ def params(text: str, open_at: int) -> str:
     raise ValueError("unbalanced parameter list")
 
 
-def takes_ephemeral(name: str, plist: str) -> bool:
+KEY_TYPE = re.compile(
+    r"\[u8;\s*(?:32|[\w:]*(?:KEY|SECRET|SEED)\w*)\s*\]|\b(?:Keypair|StaticSecret|SecretKey|PrivateKey)\b"
+)
+
+
+def takes_key(name: str, plist: str) -> bool:
+    """a parameter of a key type, whatever its name, or `ephemeral` in the function's name"""
     if "ephemeral" in name:
         return True
     for param in re.split(r",(?![^<\[(]*[>\])])", plist):
-        if ":" not in param:
-            continue
-        pname = param.split(":", 1)[0].strip().removeprefix("mut ").strip()
-        if pname in ("e", "sk_e") or "ephemeral" in pname:
+        if ":" in param and KEY_TYPE.search(param.split(":", 1)[1]):
             return True
     return False
 
@@ -107,36 +133,66 @@ def gated(lines: list[str], index: int) -> bool:
     return False
 
 
-def source_problems() -> tuple[int, list[str]]:
+def source_files() -> dict[str, str]:
+    src = ROOT / "src"
+    return {path.relative_to(src).as_posix(): path.read_text(encoding="utf-8") for path in sorted(src.rglob("*.rs"))}
+
+
+def source_problems(files: dict[str, str] | None = None) -> tuple[int, list[str]]:
+    files = source_files() if files is None else files
     found: dict[tuple[str, str], bool] = {}
     problems = []
-    src = ROOT / "src"
-    for path in sorted(src.rglob("*.rs")):
-        text = path.read_text(encoding="utf-8")
+    for rel, text in files.items():
         lines = text.splitlines()
         offsets = [0]
         for line in lines:
             offsets.append(offsets[-1] + len(line) + 1)
         for index, line in enumerate(lines):
             m = PUB_FN.match(line)
-            if not m or not takes_ephemeral(m.group(2), params(text, offsets[index] + m.end() - 1)):
+            if not m or not takes_key(m.group(2), params(text, offsets[index] + m.end() - 1)):
                 continue
-            key = (path.relative_to(src).as_posix(), m.group(2))
+            key = (rel, m.group(2))
             if key in found:
                 problems.append(f"src/{key[0]}: `{key[1]}` defined twice")
             found[key] = gated(lines, index)
+    for key in sorted(set(EPHEMERAL) & set(NOT_EPHEMERAL)):
+        problems.append(f"src/{key[0]}: `{key[1]}` is in both EPHEMERAL and NOT_EPHEMERAL")
+    for key, reason in sorted(NOT_EPHEMERAL.items()):
+        if len(reason) < 12:
+            problems.append(f"src/{key[0]}: `{key[1]}`: NOT_EPHEMERAL reason under 12 characters")
     for key, ok in sorted(found.items()):
-        if key not in EPHEMERAL:
-            problems.append(f"src/{key[0]}: `{key[1]}` takes an ephemeral key and is not in EPHEMERAL")
+        if key in NOT_EPHEMERAL and key not in EPHEMERAL:
+            print(f"ok   src/{key[0]}: `{key[1]}` (not ephemeral: {NOT_EPHEMERAL[key]})")
+        elif key not in EPHEMERAL:
+            problems.append(f"src/{key[0]}: `{key[1]}` takes a key and is in neither EPHEMERAL nor NOT_EPHEMERAL")
         elif not ok:
             problems.append(f"src/{key[0]}: `{key[1]}` has no #[cfg] naming `{FEATURE}`")
         else:
             print(f"ok   src/{key[0]}: `{key[1]}` (feature `{FEATURE}`)")
-    for key in sorted(set(EPHEMERAL) - set(found)):
-        problems.append(f"src/{key[0]}: `{key[1]}` is in EPHEMERAL and was not found")
+    for key in sorted((set(EPHEMERAL) | set(NOT_EPHEMERAL)) - set(found)):
+        problems.append(f"src/{key[0]}: `{key[1]}` is listed and was not found with a key parameter")
     if not found:
-        problems.append("no public function with an ephemeral key was found (the scan read nothing)")
+        problems.append("no public function with a key parameter was found (the scan read nothing)")
     return len(found), problems
+
+
+# a fixed-ephemeral setup under a parameter name the old name-based scan did not know, by each key type
+TOOTH = {
+    "key_size": "pub fn setup_sender_given(pk_r: &[u8; x25519::KEY_SIZE], kp: &[u8; x25519::KEY_SIZE]) -> u8 {\n    0\n}\n",
+    "bytes": "pub fn setup_sender_given(pk_r: &[u8], kp: [u8; 32]) -> u8 {\n    0\n}\n",
+}
+
+
+def self_check() -> tuple[int, list[str]]:
+    """the source scan reports each TOOTH function as unlisted (it reads types, not parameter names)"""
+    problems = []
+    for name, body in TOOTH.items():
+        _, found = source_problems({f"tooth_{name}.rs": body})
+        if not any("in neither EPHEMERAL nor NOT_EPHEMERAL" in p for p in found):
+            problems.append(f"self-check: the scan did not report the `{name}` tooth as unlisted: {found}")
+        else:
+            print(f"ok   self-check: `{name}` tooth reported")
+    return len(TOOTH), problems
 
 
 def manifest_problems() -> tuple[int, list[str]]:
@@ -201,6 +257,9 @@ def check(fixture: Path, feature: str) -> subprocess.CompletedProcess[str]:
 
 def main() -> int:
     scanned, problems = source_problems()
+    teeth, tooth_problems = self_check()
+    problems += tooth_problems
+    scanned += teeth
     ran, manifest = manifest_problems()
     problems += manifest
     ran += scanned
