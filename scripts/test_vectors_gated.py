@@ -3,14 +3,21 @@
 `test-vectors`: a reused ephemeral key voids the confidentiality of every message sealed with it (RFC 9180
 section 4.1 requires a fresh one per setup), so no build that ships may reach one. This checks that:
 
-- the source: every `pub fn` under src/ with a parameter of a key type (a byte array of 32 or of a
-  `*KEY*` / `*SECRET*` / `*SEED*` length, `Keypair`, `StaticSecret`, `SecretKey`, `PrivateKey`), whatever
-  the parameter is called, or whose name contains `ephemeral`, is in exactly one of EPHEMERAL (and carries
-  a `#[cfg(...)]` naming `feature = "test-vectors"`) or NOT_EPHEMERAL (with the reason it does not take an
-  ephemeral key). A function found and not listed, a listed one not found, one in both tables, one in
-  EPHEMERAL without the gate, a reason under 12 characters, or 0 found is a failure. The scan is by type
-  and not by name: a self-check runs it on synthetic sources (a fixed-ephemeral setup whose parameter is
-  named `kp`, as `&[u8; KEY_SIZE]` and as `[u8; 32]`) and fails unless each is reported as unlisted
+- the source: every public function under src/ (free functions, inherent and trait `impl` methods, public
+  trait declarations, with any `const` / `async` / `unsafe` qualifier) with a parameter whose type holds a key
+  (`[u8; N]` with N = 32 or a const of value 32 or an N this crate cannot resolve, `Keypair`, `StaticSecret`,
+  `SecretKey`, `PrivateKey`), whatever the parameter is called, or whose name contains `ephemeral`, is in
+  exactly one of EPHEMERAL (with a `cfg` naming `feature = "test-vectors"` on it or around it) or
+  NOT_EPHEMERAL (with the reason it does not take an ephemeral key), keyed by file and `Type::function`.
+  The signatures are read by parsing the source with syn (scripts/sigscan, modules followed from lib.rs; a
+  file no module reaches, a `#[path]` module or a source that does not parse is a failure), not by matching
+  text. A function found and not listed, a listed one not found, one in both tables, one in EPHEMERAL
+  without the gate, a reason under 12 characters, or 0 read or found is a failure. A self-check runs the scan
+  on synthetic sources, one fixed-ephemeral setup per form a text match misses (parameter named `kp`,
+  `&[u8; x25519::KEY_SIZE]`, `[u8; 32]`, a foreign length, `const fn`, `async fn`, `unsafe fn`, generics over
+  several lines, `Option<&[u8; 32]>`, a trait impl, `ephemeral` in the name with a `&[u8]` key, a file
+  module), an EPHEMERAL function without its gate, and on the real source with a stale row; it fails
+  unless each is reported
 - the manifest: `test-vectors` is a feature, it is not in `default`, and no other feature names it
   (`test-vectors`, `dep:...` or `alice-crypto/test-vectors` in its list)
 - the type system: a crate that depends on this one with its default features, with `std,ffi` (the
@@ -50,13 +57,23 @@ NOT_EPHEMERAL = {
     ("aes_gcm.rs", "open"): "the AEAD key of a message, chosen by the caller",
     ("chacha20poly1305_ietf.rs", "seal"): "the AEAD key of a message, chosen by the caller",
     ("chacha20poly1305_ietf.rs", "open"): "the AEAD key of a message, chosen by the caller",
-    ("dp.rs", "from_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
-    ("dp.rs", "with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
-    ("dp.rs", "try_with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("chunked.rs", "ChunkOpener::new"): "the stream header read from the ciphertext (its length is not resolved here), not a key",
+    ("dp.rs", "SecureRng::from_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("dp.rs", "DpNoise::with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
+    ("dp.rs", "DpNoise::try_with_key"): "the seed of the noise generator (same key, same sequence), not a DH key",
     ("hash.rs", "keyed_hash"): "the key of a keyed hash (a MAC key), not a DH key",
     ("hpke.rs", "setup_base_sender"): "the recipient's public key; the ephemeral key is drawn inside",
-    ("hpke.rs", "setup_base_receiver"): "the recipient's long-term private key",
-    ("keystore.rs", "insert"): "key material stored under an id, not used in a key exchange here",
+    ("hpke.rs", "setup_base_receiver"): "the sender's encapsulated public key and the recipient's long-term private key",
+    ("key_ops.rs", "KeyOps::verify_mac"): "the MAC tag to compare, not a key",
+    ("key_ops.rs", "AsyncKeyOps::verify_mac"): "the MAC tag to compare, not a key",
+    ("keystore.rs", "KeyStore::insert"): "key material stored under an id, not used in a key exchange here",
+    ("mac.rs", "MacKey::from_bytes"): "a MAC key from its stored bytes, not a DH key",
+    ("mac.rs", "Tag::from_bytes"): "a MAC tag from its bytes, not a key",
+    ("sha256.rs", "hkdf_expand"): "the pseudorandom key of HKDF-Expand (RFC 5869), derived by HKDF-Extract, not a DH key",
+    ("signature.rs", "SigningKey::from_bytes"): "a long-term signing key from its stored bytes, not a DH key",
+    ("signature.rs", "VerifyingKey::from_bytes"): "a public verifying key from its bytes",
+    ("signature.rs", "Signature::from_bytes"): "a signature from its bytes, not a key",
+    ("stream.rs", "Key::from_bytes"): "a stream cipher key from its stored bytes, not a DH key",
     ("x25519.rs", "x25519"): "the X25519 function itself; it runs no setup and picks no key",
     ("x25519.rs", "public_key"): "derives the public key of a private key the caller holds",
     ("x25519.rs", "diffie_hellman"): "a DH with the caller's own private key; HPKE setup is in hpke.rs",
@@ -93,68 +110,41 @@ alice-crypto = {{ path = "{root}", default-features = false }}
 [workspace]
 """
 
-PUB_FN = re.compile(r"^(\s*)pub fn (\w+)\s*(?:<[^>]*>)?\s*\(")
+# the names of key types besides 32-byte arrays (the scanner looks through references, Option and tuples)
+KEY_TYPES = ["Keypair", "StaticSecret", "SecretKey", "PrivateKey"]
+SIGSCAN = ROOT / "scripts" / "sigscan"
 
 
-def params(text: str, open_at: int) -> str:
-    depth = 0
-    for i in range(open_at, len(text)):
-        if text[i] == "(":
-            depth += 1
-        elif text[i] == ")":
-            depth -= 1
-            if depth == 0:
-                return text[open_at + 1 : i]
-    raise ValueError("unbalanced parameter list")
-
-
-KEY_TYPE = re.compile(
-    r"\[u8;\s*(?:32|[\w:]*(?:KEY|SECRET|SEED)\w*)\s*\]|\b(?:Keypair|StaticSecret|SecretKey|PrivateKey)\b"
-)
-
-
-def takes_key(name: str, plist: str) -> bool:
-    """a parameter of a key type, whatever its name, or `ephemeral` in the function's name"""
-    if "ephemeral" in name:
-        return True
-    for param in re.split(r",(?![^<\[(]*[>\])])", plist):
-        if ":" in param and KEY_TYPE.search(param.split(":", 1)[1]):
-            return True
-    return False
-
-
-def gated(lines: list[str], index: int) -> bool:
-    i = index - 1
-    while i >= 0 and lines[i].strip().startswith(("#[", "///", "//")):
-        line = lines[i].strip()
-        if line.startswith("#[cfg") and f'feature = "{FEATURE}"' in line:
-            return True
-        i -= 1
-    return False
-
-
-def source_files() -> dict[str, str]:
-    src = ROOT / "src"
-    return {path.relative_to(src).as_posix(): path.read_text(encoding="utf-8") for path in sorted(src.rglob("*.rs"))}
-
-
-def source_problems(files: dict[str, str] | None = None) -> tuple[int, list[str]]:
-    files = source_files() if files is None else files
-    found: dict[tuple[str, str], bool] = {}
+def sigscan(src: Path) -> tuple[int, dict[tuple[str, str], list[str]], list[str]]:
+    """the public functions under `src` that take a key or have `ephemeral` in their name, read by parsing
+    the source with syn (scripts/sigscan): (functions read, (file, qualified name) -> cfg attributes, problems)"""
+    args = ["cargo", "run", "--quiet", "--release", "--locked", "--manifest-path", str(SIGSCAN / "Cargo.toml"),
+            "--target-dir", str(ROOT / "target" / "sigscan"), "--", str(src), "--name-contains", "ephemeral"]
+    for k in KEY_TYPES:
+        args += ["--key-type", k]
+    out = subprocess.run(args, capture_output=True, text=True, check=False)
+    found: dict[tuple[str, str], list[str]] = {}
     problems = []
-    for rel, text in files.items():
-        lines = text.splitlines()
-        offsets = [0]
-        for line in lines:
-            offsets.append(offsets[-1] + len(line) + 1)
-        for index, line in enumerate(lines):
-            m = PUB_FN.match(line)
-            if not m or not takes_key(m.group(2), params(text, offsets[index] + m.end() - 1)):
-                continue
-            key = (rel, m.group(2))
+    read = 0
+    for line in out.stdout.splitlines():
+        f = line.split("\t")
+        if f[0] == "fn":
+            key = (f[1], f[3])
             if key in found:
                 problems.append(f"src/{key[0]}: `{key[1]}` defined twice")
-            found[key] = gated(lines, index)
+            found[key] = [g for g in f[4].split(";") if g]
+        elif f[0] == "problem":
+            problems.append(f"sigscan: {f[1]}")
+        elif f[0] == "scanned":
+            read = int(f[1])
+    if out.returncode != 0 and not problems:
+        problems.append(f"sigscan exited {out.returncode}: {out.stderr.strip()[-400:]}")
+    return read, found, problems
+
+
+def source_problems(src: Path | None = None) -> tuple[int, list[str]]:
+    read, raw, problems = sigscan(ROOT / "src" if src is None else src)
+    found = {key: any(f'feature = "{FEATURE}"' in c for c in cfgs) for key, cfgs in raw.items()}
     for key in sorted(set(EPHEMERAL) & set(NOT_EPHEMERAL)):
         problems.append(f"src/{key[0]}: `{key[1]}` is in both EPHEMERAL and NOT_EPHEMERAL")
     for key, reason in sorted(NOT_EPHEMERAL.items()):
@@ -166,33 +156,72 @@ def source_problems(files: dict[str, str] | None = None) -> tuple[int, list[str]
         elif key not in EPHEMERAL:
             problems.append(f"src/{key[0]}: `{key[1]}` takes a key and is in neither EPHEMERAL nor NOT_EPHEMERAL")
         elif not ok:
-            problems.append(f"src/{key[0]}: `{key[1]}` has no #[cfg] naming `{FEATURE}`")
+            problems.append(f"src/{key[0]}: `{key[1]}` has no cfg naming `{FEATURE}` on it or around it")
         else:
             print(f"ok   src/{key[0]}: `{key[1]}` (feature `{FEATURE}`)")
-    for key in sorted((set(EPHEMERAL) | set(NOT_EPHEMERAL)) - set(found)):
-        problems.append(f"src/{key[0]}: `{key[1]}` is listed and was not found with a key parameter")
-    if not found:
-        problems.append("no public function with a key parameter was found (the scan read nothing)")
+    if src is None:
+        for key in sorted((set(EPHEMERAL) | set(NOT_EPHEMERAL)) - set(found)):
+            problems.append(f"src/{key[0]}: `{key[1]}` is listed and was not found with a key parameter")
+    if read == 0 or not found:
+        problems.append(f"the scan read {read} functions and found {len(found)} with a key parameter")
+    print(f"scanned {read} public functions, {len(found)} take a key")
     return len(found), problems
 
 
-# a fixed-ephemeral setup under a parameter name the old name-based scan did not know, by each key type
+# fixed-ephemeral setups written the ways a text match misses: each must be reported as unlisted
 TOOTH = {
-    "key_size": "pub fn setup_sender_given(pk_r: &[u8; x25519::KEY_SIZE], kp: &[u8; x25519::KEY_SIZE]) -> u8 {\n    0\n}\n",
+    "key_size": "pub mod x25519 {\n    pub const KEY_SIZE: usize = 32;\n}\npub fn setup_sender_given(pk_r: &[u8; x25519::KEY_SIZE], kp: &[u8; x25519::KEY_SIZE]) -> u8 {\n    0\n}\n",
     "bytes": "pub fn setup_sender_given(pk_r: &[u8], kp: [u8; 32]) -> u8 {\n    0\n}\n",
+    "foreign_len": "pub fn setup_sender_given(kp: &[u8; other_crate::LEN]) {}\n",
+    "const_fn": "pub struct K;\nimpl K {\n    pub const fn from_bytes(b: [u8; 32]) -> Self {\n        K\n    }\n}\n",
+    "async_fn": "pub async fn setup(kp: StaticSecret) {}\n",
+    "unsafe_fn": "pub unsafe fn setup(kp: &SecretKey) {}\n",
+    "multiline_generics": "pub fn setup<\n    T,\n>(t: T, kp: Option<&[u8; 32]>) {}\n",
+    "trait_impl": "pub struct K;\nimpl From<[u8; 32]> for K {\n    fn from(b: [u8; 32]) -> Self {\n        K\n    }\n}\n",
+    "named": "pub fn setup_with_ephemeral(sk_e: &[u8]) {}\n",
+    "file_module": None,
 }
 
 
 def self_check() -> tuple[int, list[str]]:
-    """the source scan reports each TOOTH function as unlisted (it reads types, not parameter names)"""
+    """the scan reports each TOOTH function as unlisted (it parses the source, so qualifiers, line breaks,
+    const lengths, trait impls and file modules do not hide a key parameter), and a stale row as not found"""
+    import tempfile
+
     problems = []
     for name, body in TOOTH.items():
-        _, found = source_problems({f"tooth_{name}.rs": body})
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d)
+            if body is None:
+                (src / "lib.rs").write_text("pub mod inner;\n", encoding="utf-8")
+                (src / "inner.rs").write_text("pub fn setup(kp: PrivateKey) {}\n", encoding="utf-8")
+            else:
+                (src / "lib.rs").write_text(body, encoding="utf-8")
+            _, found = source_problems(src)
         if not any("in neither EPHEMERAL nor NOT_EPHEMERAL" in p for p in found):
             problems.append(f"self-check: the scan did not report the `{name}` tooth as unlisted: {found}")
         else:
             print(f"ok   self-check: `{name}` tooth reported")
-    return len(TOOTH), problems
+    # an EPHEMERAL function without its gate is reported
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "lib.rs").write_text("pub mod hpke;\n", encoding="utf-8")
+        (Path(d) / "hpke.rs").write_text("pub fn setup_base_sender_with_ephemeral(pk_r: &[u8; 32], sk_e: &[u8; 32]) {}\n", encoding="utf-8")
+        _, found = source_problems(Path(d))
+    if not any("has no cfg naming" in p for p in found):
+        problems.append(f"self-check: an ungated EPHEMERAL function was not reported: {found}")
+    else:
+        print("ok   self-check: ungated EPHEMERAL function reported")
+    phantom = ("x25519.rs", "removed_since")
+    NOT_EPHEMERAL[phantom] = "a row for a function that does not exist"
+    try:
+        _, found = source_problems()
+    finally:
+        del NOT_EPHEMERAL[phantom]
+    if not any("`removed_since` is listed and was not found" in p for p in found):
+        problems.append(f"self-check: a stale NOT_EPHEMERAL row was not reported: {found}")
+    else:
+        print("ok   self-check: stale row reported")
+    return len(TOOTH) + 2, problems
 
 
 def manifest_problems() -> tuple[int, list[str]]:
