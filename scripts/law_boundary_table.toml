@@ -442,12 +442,6 @@ reason = "the HPKE encapsulated key and a sending context from a recipient publi
 
 [[function]]
 file = "src/hpke.rs"
-name = "setup_base_sender_with_ephemeral"
-class = "ciphertext and keys"
-reason = "the HPKE encapsulated key and a sending context from a recipient public key, info and an ephemeral private key: no differential-privacy value"
-
-[[function]]
-file = "src/hpke.rs"
 name = "setup_base_receiver"
 class = "ciphertext and keys"
 reason = "an HPKE receiving context from the encapsulated key, a private key and info: no differential-privacy value"
