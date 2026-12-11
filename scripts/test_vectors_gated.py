@@ -183,10 +183,12 @@ TOOTH = {
 }
 
 
-def self_check() -> tuple[int, list[str]]:
+def self_check(scan=None) -> tuple[int, list[str]]:
     """the scan reports each TOOTH function as unlisted (it parses the source, so qualifiers, line breaks,
     const lengths, trait impls and file modules do not hide a key parameter), and a stale row as not found"""
     import tempfile
+
+    scan = source_problems if scan is None else scan
 
     problems = []
     for name, body in TOOTH.items():
@@ -197,7 +199,7 @@ def self_check() -> tuple[int, list[str]]:
                 (src / "inner.rs").write_text("pub fn setup(kp: PrivateKey) {}\n", encoding="utf-8")
             else:
                 (src / "lib.rs").write_text(body, encoding="utf-8")
-            _, found = source_problems(src)
+            _, found = scan(src)
         if not any("in neither EPHEMERAL nor NOT_EPHEMERAL" in p for p in found):
             problems.append(f"self-check: the scan did not report the `{name}` tooth as unlisted: {found}")
         else:
@@ -206,7 +208,7 @@ def self_check() -> tuple[int, list[str]]:
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "lib.rs").write_text("pub mod hpke;\n", encoding="utf-8")
         (Path(d) / "hpke.rs").write_text("pub fn setup_base_sender_with_ephemeral(pk_r: &[u8; 32], sk_e: &[u8; 32]) {}\n", encoding="utf-8")
-        _, found = source_problems(Path(d))
+        _, found = scan(Path(d))
     if not any("has no cfg naming" in p for p in found):
         problems.append(f"self-check: an ungated EPHEMERAL function was not reported: {found}")
     else:
@@ -214,7 +216,7 @@ def self_check() -> tuple[int, list[str]]:
     phantom = ("x25519.rs", "removed_since")
     NOT_EPHEMERAL[phantom] = "a row for a function that does not exist"
     try:
-        _, found = source_problems()
+        _, found = scan()
     finally:
         del NOT_EPHEMERAL[phantom]
     if not any("`removed_since` is listed and was not found" in p for p in found):
@@ -222,6 +224,34 @@ def self_check() -> tuple[int, list[str]]:
     else:
         print("ok   self-check: stale row reported")
     return len(TOOTH) + 2, problems
+
+
+# what the self-check looks for in a scan's report, per check (a canned report holds them all)
+SELF_CHECK_NEEDLES = ['in neither EPHEMERAL nor NOT_EPHEMERAL', 'has no cfg naming', '`removed_since` is listed and was not found']
+
+
+def self_check_bites() -> tuple[int, list[str]]:
+    """the self-check's own comparison fails when a scan reports nothing, and when a scan misses one tooth only
+    (so a self-check that passed whatever the scan said would be caught)"""
+    problems = []
+    every = [f"x {n} y" for n in SELF_CHECK_NEEDLES]
+    total = len(TOOTH) + 2
+    _, none = self_check(lambda src=None: (0, []))
+    if len(none) != total:
+        problems.append(f"self-check bite: a scan that reports nothing gave {len(none)} of {total} failures")
+    first = next(b for b in TOOTH.values() if b is not None)
+
+    def missing_one(src=None):
+        if src is not None and (Path(src) / "lib.rs").read_text(encoding="utf-8") == first:
+            return 1, []
+        return 1, every
+
+    _, one = self_check(missing_one)
+    if len(one) != 1:
+        problems.append(f"self-check bite: a scan that misses one tooth gave {len(one)} failures, not 1")
+    if not problems:
+        print("ok   self-check bites: nothing reported -> all fail, one tooth missed -> 1 fails")
+    return 2, problems
 
 
 def manifest_problems() -> tuple[int, list[str]]:
@@ -289,6 +319,9 @@ def main() -> int:
     teeth, tooth_problems = self_check()
     problems += tooth_problems
     scanned += teeth
+    bites, bite_problems = self_check_bites()
+    problems += bite_problems
+    scanned += bites
     ran, manifest = manifest_problems()
     problems += manifest
     ran += scanned
