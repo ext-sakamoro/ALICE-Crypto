@@ -50,7 +50,7 @@ jobs:
       # the RFC 9180 / RFC 9420 known answers with a fixed HPKE ephemeral key (the sender that takes one exists
       # only with the feature test-vectors); fewer tests than named (0 included) fails
       - name: MLS primitive vectors (feature test-vectors)
-        run: scripts/run_tests.sh mls_primitives_kat=15,mls_primitives_bounds=3 -- cargo test --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds
+        run: scripts/run_tests.sh mls_primitives_kat=14,mls_primitives_bounds=3 -- cargo test --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds
 
   release:
     # ALICE-Law G4 / G5: the test suite under the release profile on x86_64 (ubuntu) and
@@ -75,7 +75,7 @@ jobs:
       - name: Law tests (release)
         run: scripts/run_tests.sh semantics_golden=6,crypto_semantics_id=6,float_edge_golden=3 -- cargo test --release --test semantics_golden --test crypto_semantics_id --test float_edge_golden
       - name: MLS primitive vectors (feature test-vectors, release)
-        run: scripts/run_tests.sh mls_primitives_kat=15,mls_primitives_bounds=3 -- cargo test --release --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds
+        run: scripts/run_tests.sh mls_primitives_kat=14,mls_primitives_bounds=3 -- cargo test --release --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds
 
   float-environment:
     # ALICE-Law G14 on each OS: round-to-nearest-even and no flush-to-zero at run

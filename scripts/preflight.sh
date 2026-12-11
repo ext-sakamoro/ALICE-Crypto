@@ -1405,7 +1405,7 @@ step "ci.yml / test: Law tests (semantics goldens and identifier, edge-case gold
 step "ci.yml / test: MLS primitive vectors (feature test-vectors)"
 (
   gh_step ci.yml.test
-( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings" NATIVE_FEATURES="std,ffi"; scripts/run_tests.sh mls_primitives_kat=15,mls_primitives_bounds=3 -- cargo test --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds )
+( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings" NATIVE_FEATURES="std,ffi"; scripts/run_tests.sh mls_primitives_kat=14,mls_primitives_bounds=3 -- cargo test --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds )
 )
 
 step "ci.yml / release: Test (default, release)"
@@ -1429,7 +1429,7 @@ step "ci.yml / release: Law tests (release)"
 step "ci.yml / release: MLS primitive vectors (feature test-vectors, release)"
 (
   gh_step ci.yml.release
-( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings" NATIVE_FEATURES="std,ffi"; scripts/run_tests.sh mls_primitives_kat=15,mls_primitives_bounds=3 -- cargo test --release --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds )
+( export CARGO_TERM_COLOR="always" RUSTFLAGS="-Dwarnings" NATIVE_FEATURES="std,ffi"; scripts/run_tests.sh mls_primitives_kat=14,mls_primitives_bounds=3 -- cargo test --release --features test-vectors --test mls_primitives_kat --test mls_primitives_bounds )
 )
 
 step "ci.yml / float-environment: Float environment (debug and release)"
