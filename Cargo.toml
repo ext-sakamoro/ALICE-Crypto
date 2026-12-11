@@ -32,6 +32,10 @@ kdf = ["hash", "dep:argon2"]
 x25519 = ["dep:x25519-dalek"]
 # HPKE (RFC 9180) base mode for the MLS cipher suite (`hpke`)
 hpke = ["aead", "sha256", "x25519"]
+# `hpke::setup_base_sender_with_ephemeral` (the sender with a given ephemeral key), for the RFC 9180 test vectors
+# and seeded test providers only: a reused ephemeral key voids the confidentiality of every message sealed with it,
+# so no default build and no other feature reaches it (scripts/test_vectors_gated.py)
+test-vectors = []
 # The operating system's random source (getrandom): key, nonce and share generation, `random::fill`, the
 # HPKE sender, `SecureRng::try_from_entropy` and the chunked sealer's prefix. `std` turns it on; without it
 # (`default-features = false`) the hashes, MACs, KDFs, AEADs with a given key, envelope and dp from a key

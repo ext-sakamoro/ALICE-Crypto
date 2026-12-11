@@ -5,7 +5,7 @@ use alice_crypto::hpke;
 #[test]
 fn hpke_export_of_a_length_no_allocation_can_hold_is_an_error() {
     let (sk_r, pk_r) = hpke::derive_key_pair(&[1u8; 32]);
-    let (enc, ctx) = hpke::setup_base_sender_with_ephemeral(&pk_r, b"", &[2u8; 32]).unwrap();
+    let (enc, ctx) = hpke::setup_base_sender(&pk_r, b"").unwrap();
     assert_eq!(
         ctx.export(b"", usize::MAX),
         Err(hpke::HpkeError::ExportTooLong(usize::MAX))
@@ -32,7 +32,7 @@ fn hpke_random_sender_round_trips_and_uses_a_fresh_ephemeral_key() {
 #[test]
 fn hpke_context_debug_does_not_show_the_secrets() {
     let (_, pk_r) = hpke::derive_key_pair(&[4u8; 32]);
-    let (_, ctx) = hpke::setup_base_sender_with_ephemeral(&pk_r, b"", &[5u8; 32]).unwrap();
+    let (_, ctx) = hpke::setup_base_sender(&pk_r, b"").unwrap();
     let s = format!("{ctx:?}");
     assert_eq!(s, "Context { seq: 0, .. }");
 }

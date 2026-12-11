@@ -4,6 +4,11 @@ All notable changes to ALICE-Crypto are documented here.
 
 ## [Unreleased]
 
+### Changed
+- `hpke::setup_base_sender_with_ephemeral` (一時鍵を渡す送信側の setup) は新しい cargo feature `test-vectors` (既定で off、`default` / `std` / `full` にも含めない) の時だけある (破壊的変更) 一時鍵の使い回しはその鍵で封じた全ての message の機密性を無くす (RFC 9180 の 4.1 節は setup ごとに新しい鍵を求める) ため、出荷する build からは呼べない `setup_base_sender` は内部の関数で同じ計算をし、振る舞いは変わらない 利用する repo の main での呼び出しは試験だけの seeded provider の 1 件で、その repo は試験用の feature から `alice-crypto/test-vectors` を有効にする
+  - `scripts/test_vectors_gated.py` (新規): src/ の `pub fn` のうち名前に `ephemeral` を含むか `e` / `sk_e` / `ephemeral` を含む名前の引数を持つものを全て数えて表と突き合わせ、表にない関数・見つからない関数・feature の gate が無い関数・0 件は失敗 manifest (feature があり、`default` にも他の feature にも含まれない) と、依存する crate から既定の feature / `std,ffi` / 既定なしの `full` で呼ぶと E0425、`test-vectors` を付けた対照で compile できることを見る CI の clippy job と preflight で走る
+  - RFC 9180 の vector を使う試験 2 本 (`tests/mls_primitives_kat.rs`) は feature の時だけ build し、CI は debug と release で `scripts/run_tests.sh mls_primitives_kat=15,mls_primitives_bounds=3` の step (`--features test-vectors`) と、`full` で std と rng なしの step (`--features full,test-vectors`) で走らせる `tests/mls_primitives_bounds.rs` の 2 本は乱数の一時鍵の `setup_base_sender` に替え、既定の build でも走る clippy に `--features test-vectors` の step を足し、preflight を生成し直した
+
 ### Added
 
 - `fragment` (feature `aead`): `envelope` とその鍵を URL の fragment `k=<鍵>&m=<envelope>` (どちらも padding 無しの base64url) で運ぶ `seal_fragment` / `open_fragment` 開く側は 1 つの形だけを受け付け、拒否の理由を `FragmentError` で分ける (形の違い・2 つの引数の順の入れ替え・鍵の符号化と長さ・envelope の符号化・切り詰め (固定 overhead 未満)・header の版と鍵 id・認証の失敗) 試験は `seal_envelope` と `Base64` から手で組んだ fragment が開くこと、fragment の全 prefix と envelope の全 bit の反転が原因どおりの種類で拒否されること (`tests/fragment_oracle.rs`)

@@ -278,7 +278,9 @@ fn aes128gcm_open_refuses_input_shorter_than_a_tag() {
 
 // ------------------------------------------------------------------- HPKE
 
-/// The setup record, then the encryptions (in sequence order), then the exports.
+/// The setup record, then the encryptions (in sequence order), then the exports (the encryptions and exports
+/// are read by the tests with a fixed ephemeral key, which need the feature `test-vectors`).
+#[cfg_attr(not(feature = "test-vectors"), allow(dead_code))]
 struct HpkeVector {
     setup: BTreeMap<String, String>,
     encryptions: Vec<BTreeMap<String, String>>,
@@ -319,6 +321,8 @@ fn hpke_derive_key_pair_matches_rfc9180() {
     );
 }
 
+// the sender with a fixed ephemeral key needs the feature `test-vectors`
+#[cfg(feature = "test-vectors")]
 #[test]
 fn hpke_base_mode_matches_rfc9180_for_every_encryption_and_export() {
     let v = hpke_vector();
@@ -381,6 +385,8 @@ fn hpke_open_out_of_order_fails_and_a_failed_open_does_not_advance() {
     );
 }
 
+// the sender with a fixed ephemeral key needs the feature `test-vectors`
+#[cfg(feature = "test-vectors")]
 #[test]
 fn hpke_refuses_a_small_order_recipient_key_and_an_export_beyond_255_blocks() {
     // pkR = 0 makes the DH all zero (RFC 9180 section 7.1.4: abort)

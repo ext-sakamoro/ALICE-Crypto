@@ -6,8 +6,10 @@
 //!
 //! - [`derive_key_pair`] is the KEM's `DeriveKeyPair` (section 7.1.3).
 //! - [`setup_base_sender`] encapsulates to a recipient's public key with a fresh ephemeral key and returns the
-//!   encapsulated key `enc` and a sending [`Context`]; [`setup_base_sender_with_ephemeral`] takes the ephemeral
-//!   private key instead (for test vectors and for deterministic protocols that derive it).
+//!   encapsulated key `enc` and a sending [`Context`]. `setup_base_sender_with_ephemeral` takes the ephemeral
+//!   private key instead, for the RFC 9180 test vectors and seeded test providers only: it exists only with the
+//!   cargo feature `test-vectors` (off by default), since a reused ephemeral key voids the confidentiality of
+//!   every message sealed with it (RFC 9180 section 4.1 requires a fresh one per setup).
 //! - [`setup_base_receiver`] decapsulates `enc` with the recipient's private key and returns a receiving
 //!   [`Context`].
 //! - [`Context::seal`] / [`Context::open`] encrypt and decrypt message `n` with nonce `base_nonce XOR n`
@@ -160,19 +162,31 @@ pub fn setup_base_sender(
     let mut ikm = Zeroizing::new([0u8; 32]);
     crate::random::fill(&mut *ikm).map_err(|_| HpkeError::RngFailed)?;
     let (mut sk_e, _) = derive_key_pair(&*ikm);
-    let out = setup_base_sender_with_ephemeral(pk_r, info, &sk_e);
+    let out = sender_with_ephemeral(pk_r, info, &sk_e);
     sk_e.zeroize();
     out
 }
 
 /// Base-mode setup for a sender with the given ephemeral private key `sk_e`: (`enc`, sending context).
 ///
-/// A protocol must use each ephemeral key once; [`setup_base_sender`] makes a fresh one.
+/// For the RFC 9180 test vectors and seeded test providers only (feature `test-vectors`, off by default): a
+/// protocol must use each ephemeral key once, and [`setup_base_sender`] makes a fresh one.
 ///
 /// # Errors
 ///
 /// [`HpkeError::SmallOrderKey`] when `pk_r` has small order.
+#[cfg(any(test, feature = "test-vectors"))]
 pub fn setup_base_sender_with_ephemeral(
+    pk_r: &[u8; x25519::KEY_SIZE],
+    info: &[u8],
+    sk_e: &[u8; x25519::KEY_SIZE],
+) -> Result<([u8; ENC_SIZE], Context), HpkeError> {
+    sender_with_ephemeral(pk_r, info, sk_e)
+}
+
+// used by the random sender (feature `rng`) and the sender with a given key (test vectors)
+#[cfg(any(feature = "rng", test, feature = "test-vectors"))]
+fn sender_with_ephemeral(
     pk_r: &[u8; x25519::KEY_SIZE],
     info: &[u8],
     sk_e: &[u8; x25519::KEY_SIZE],
