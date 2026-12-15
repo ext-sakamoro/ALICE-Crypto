@@ -2,6 +2,8 @@
 name = "alice-crypto"
 version = "0.7.1"
 edition = "2021"
+# the oldest Rust that builds this crate: sha2 0.11 (SHA-256, HMAC and HKDF) declares rust-version 1.88
+rust-version = "1.88"
 authors = ["Moroya Sakamoto <sakamoro@alicelaw.net>"]
 description = "Information-theoretic security primitives for ALICE"
 license = "LicenseRef-Proprietary"
