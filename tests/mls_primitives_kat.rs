@@ -59,10 +59,10 @@ fn the_vector_files_are_the_extracted_ones() {
     let mut n = 0;
     for line in manifest.lines() {
         let (sum, name) = line.split_once("  ").unwrap();
-        let got = format!(
-            "{:x}",
-            Sha256::digest(std::fs::read(format!("{DATA}{name}")).unwrap())
-        );
+        let got: String = Sha256::digest(std::fs::read(format!("{DATA}{name}")).unwrap())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         assert_eq!(got, sum, "{name}");
         n += 1;
     }

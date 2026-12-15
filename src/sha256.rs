@@ -7,7 +7,7 @@
 //! The computation is the RustCrypto `sha2` / `hmac` / `hkdf` crates; this module only gives them the
 //! crate's fixed-size, allocation-free shape.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 
 /// The size of a SHA-256 digest (and of an HMAC-SHA256 tag and an HKDF-SHA256 PRK), in bytes.
@@ -66,7 +66,8 @@ impl core::fmt::Debug for Hasher {
 #[must_use]
 pub fn hmac(key: &[u8], data: &[u8]) -> [u8; DIGEST_SIZE] {
     // new_from_slice accepts every key length for HMAC (only fixed-key MACs refuse one)
-    let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes a key of any length");
+    let mut m =
+        <Hmac<Sha256> as KeyInit>::new_from_slice(key).expect("HMAC takes a key of any length");
     m.update(data);
     m.finalize().into_bytes().into()
 }

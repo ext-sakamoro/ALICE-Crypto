@@ -17,7 +17,7 @@ std = ["std-base", "full"]
 # the standard library, the OS random source and the always-present modules (dp, gf256, keystore,
 # random, semantics) without any module feature: dp with `SecureRng::try_from_entropy` and nothing of
 # the AEAD, KDF, key-exchange or hash dependencies (add module features for those)
-std-base = ["alloc", "rng", "wasm-js", "getrandom?/std", "blake3?/std", "chacha20poly1305?/std", "sha2?/std", "hmac?/std", "hkdf?/std", "aes-gcm?/std"]
+std-base = ["alloc", "rng", "wasm-js", "getrandom?/std", "blake3?/std", "chacha20poly1305?/std", "aes-gcm?/std"]
 # every module
 full = ["hash", "sha256", "aead", "kdf", "x25519", "hpke"]
 # BLAKE3 (`hash`), and the modules built on it: `mac`, `signature`, `sss`
@@ -76,9 +76,9 @@ zeroize = { version = "1", default-features = false, features = ["alloc"] }
 argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "zeroize"], optional = true }
 # MLS (RFC 9420) cipher suite 0x0001 の primitive: SHA-256 / HMAC / HKDF、X25519、AES-128-GCM
 # (HPKE RFC 9180 は src/hpke.rs が key schedule だけを書き、計算はこの 5 crate) 手書きの写しは持たない
-sha2 = { version = "0.10", default-features = false, optional = true }
-hmac = { version = "0.12", default-features = false, optional = true }
-hkdf = { version = "0.12", default-features = false, optional = true }
+sha2 = { version = "0.11", default-features = false, optional = true }
+hmac = { version = "0.13", default-features = false, optional = true }
+hkdf = { version = "0.13", default-features = false, optional = true }
 x25519-dalek = { version = "3", default-features = false, optional = true }
 aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"], optional = true }
 
@@ -103,7 +103,7 @@ debug = false
 [dev-dependencies]
 # SHA-256 of the recorded-bit scenarios (tests/semantics_golden.rs) and of the
 # semantics identifier fold (tests/crypto_semantics_id.rs)
-sha2 = "0.10"
+sha2 = "0.11"
 
 # runs tests/wasm_random.rs on wasm32-unknown-unknown under Node (`wasm-bindgen-test-runner`, the version of
 # the `wasm-bindgen` entry in Cargo.lock)
