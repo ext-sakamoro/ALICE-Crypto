@@ -140,6 +140,8 @@ pub mod dp;
 pub mod envelope;
 #[cfg(feature = "aead")]
 pub mod fragment;
+#[cfg(all(feature = "aead", feature = "hash"))]
+pub mod fragment_v2;
 pub mod gf256;
 #[cfg(feature = "hash")]
 pub mod hash;

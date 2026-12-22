@@ -553,3 +553,15 @@ file = "src/fragment.rs"
 name = "open_fragment"
 class = "ciphertext and keys"
 reason = "a sealed envelope and its key written as URL fragment text, its associated data and keys: no differential-privacy value"
+
+[[function]]
+file = "src/fragment_v2.rs"
+name = "seal_fragment_v2"
+class = "ciphertext and keys"
+reason = "a sealed message and its key written as URL fragment text, its associated data and keys: no differential-privacy value"
+
+[[function]]
+file = "src/fragment_v2.rs"
+name = "open_fragment_v2"
+class = "ciphertext and keys"
+reason = "a sealed message and its key written as URL fragment text, its associated data and keys: no differential-privacy value"
