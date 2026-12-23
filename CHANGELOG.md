@@ -5,6 +5,7 @@ All notable changes to ALICE-Crypto are documented here.
 ## [Unreleased]
 
 ### Changed
+- `fragment_v2::KEY_CHECK_CONTEXT` を `sealed fragment v2 key check` に変えた (公開前の版 2 だけ、版 1 は変わらない) 名は library でなく形式を指す 以前の label で作った版 2 の fragment は `WrongKey` で開かない 固定の vector は blake3 と libsodium で作り直した
 - **`rust-version = "1.88"` を宣言した** (sha2 0.11 が 1.88 を要求するので、この crate を build できる最も古い Rust は 1.88 になる 以前は宣言が無かった) 1.88 で lib を既定・全 feature・既定なしの 3 通りで build できることを確かめた
 - 依存: sha2 を 0.11、hmac と hkdf を 0.13 に上げた (ed25519-dalek 3 が使う sha2 0.11 と 1 世代にそろえる) 公開 API と出力の bit は変わらない (`tests/mls_primitives_kat.rs` の SHA-256 / HMAC / HKDF の vector と `tests/semantics_golden.rs` がそのまま通る、この 2 つは digest・HMAC・HKDF-Extract・HKDF-Expand の出力の 1 bit を反転すると失敗する) hmac 0.13 の `new_from_slice` は `KeyInit` から呼ぶ 新しい版は `std` feature を持たないので `std-base` から `sha2?/std` `hmac?/std` `hkdf?/std` を外した
 - `hpke::setup_base_sender_with_ephemeral` (一時鍵を渡す送信側の setup) は新しい cargo feature `test-vectors` (既定で off、`default` / `std` / `full` にも含めない) の時だけある (破壊的変更) 一時鍵の使い回しはその鍵で封じた全ての message の機密性を無くす (RFC 9180 の 4.1 節は setup ごとに新しい鍵を求める) ため、出荷する build からは呼べない `setup_base_sender` は内部の関数で同じ計算をし、振る舞いは変わらない 利用する repo の main での呼び出しは試験だけの seeded provider の 1 件で、その repo は試験用の feature から `alice-crypto/test-vectors` を有効にする

@@ -79,8 +79,8 @@ pub const FRAGMENT_V2_HEAD_SIZE: usize = 12;
 pub const FRAGMENT_V2_OVERHEAD: usize = FRAGMENT_V2_HEAD_SIZE + Nonce::SIZE + TAG_SIZE;
 /// The longest plaintext, in bytes: the length field has 24 bits
 pub const FRAGMENT_V2_MAX_PLAINTEXT: usize = (1 << 24) - 1 - FRAGMENT_V2_OVERHEAD;
-/// The BLAKE3 key-derivation context of the key check
-pub const KEY_CHECK_CONTEXT: &str = "alice-crypto fragment v2 key check";
+/// The BLAKE3 key-derivation context of the key check. The label names the format, not the library
+pub const KEY_CHECK_CONTEXT: &str = "sealed fragment v2 key check";
 
 /// Bytes of the head the key check covers
 const CHECKED: usize = 8;

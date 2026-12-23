@@ -28,14 +28,14 @@ const BODY_AT: usize = 64;
 /// Every remainder of the message length by 3, and a longer one
 const LENGTHS: [usize; 5] = [0, 1, 2, 3, 200];
 
-const FIXED: &str = "k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&m=AgAAAAcAADmmdaoEQEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXvFxpHL8zuIzx3xf7bpjVvmdeiNki";
+const FIXED: &str = "k=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&m=AgAAAAcAADmlma_ZQEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXvFxpHL9REqyeXlG2epTIf2OfR3UB";
 
 fn key_bytes() -> [u8; 32] {
     std::array::from_fn(|i| i as u8)
 }
 
 fn check(key: &[u8; 32], head: &[u8]) -> [u8; 4] {
-    let k = blake3::derive_key("alice-crypto fragment v2 key check", key);
+    let k = blake3::derive_key("sealed fragment v2 key check", key);
     blake3::keyed_hash(&k, head).as_bytes()[..4]
         .try_into()
         .unwrap()
